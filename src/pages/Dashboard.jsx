@@ -1,13 +1,11 @@
-import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import logo from "/img/icon.png";
-import { domain } from "../store/uiStore";
 import moment from "moment";
 import Transactions from "../components/Transactions";
-// eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from "framer-motion"; // إضافة framer-motion
+import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
+import { supabase } from "../supabaseClient";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -15,30 +13,31 @@ const Dashboard = () => {
   const [movements, setMovements] = useState([]);
 
   useEffect(() => {
-    const token =
-      localStorage.getItem("token") || sessionStorage.getItem("token");
-    if (!token) {
-      navigate("/login");
-      return;
-    }
+    const checkUser = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    const url = domain + "api/users/me";
-    axios
-      .get(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => {
-        const userData = res.data;
-        setUser(userData);
+      if (!user) {
+        navigate("/login");
+        return;
+      }
 
-        
-        const savedData = localStorage.getItem(`account_${userData.email}`);
-        if (savedData) {
-          setMovements(JSON.parse(savedData));
-        } else {
-          setMovements([]);
-          localStorage.setItem(`account_${userData.email}`, JSON.stringify([]));
-        }
-      })
-      .catch(() => navigate("/"));
+      setUser({
+        ...user,
+        username: user.user_metadata?.username || user.email.split("@")[0],
+      });
+
+      const savedData = localStorage.getItem(`account_${user.email}`);
+      if (savedData) {
+        setMovements(JSON.parse(savedData));
+      } else {
+        setMovements([]);
+        localStorage.setItem(`account_${user.email}`, JSON.stringify([]));
+      }
+    };
+
+    checkUser();
   }, [navigate]);
 
   const addMovement = (amount) => {
@@ -92,8 +91,8 @@ const Dashboard = () => {
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          onClick={() => {
-            localStorage.removeItem("token");
+          onClick={async () => {
+            await supabase.auth.signOut();
             toast.error("Logged out successfully.");
             navigate("/");
           }}
@@ -157,11 +156,10 @@ const Dashboard = () => {
                           >
                             <div className="flex flex-col gap-1">
                               <span
-                                className={`${
-                                  el.amount > 0
+                                className={`${el.amount > 0
                                     ? "text-emerald-600"
                                     : "text-red-500"
-                                } text-[10px] uppercase font-bold`}
+                                  } text-[10px] uppercase font-bold`}
                               >
                                 {el.type}
                               </span>
@@ -170,11 +168,10 @@ const Dashboard = () => {
                               </span>
                             </div>
                             <span
-                              className={`text-lg font-semibold ${
-                                el.amount > 0
+                              className={`text-lg font-semibold ${el.amount > 0
                                   ? "text-emerald-700"
                                   : "text-gray-800"
-                              }`}
+                                }`}
                             >
                               {el.amount > 0 ? "+" : ""}
                               {el.amount.toFixed(2)} €

@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { domain } from "../store/uiStore";
-import axios from "axios";
-import toast from "react-hot-toast";
+import { supabase } from "../supabaseClient";
 import { useNavigate } from "react-router-dom";
 
 const Transactions = ({ onAddMovement }) => {
@@ -35,29 +33,29 @@ const Transactions = ({ onAddMovement }) => {
     }
   };
 
-  // 3. منطق إغلاق الحساب (اختياري: يمكنك ربطه بدالة logout)
-  const handleClose = (e) => {
+  // 3. منطق إغلاق الحساب
+  const handleClose = async (e) => {
     e.preventDefault();
 
-    const token =
-      localStorage.getItem("token") || sessionStorage.getItem("token");
-    const url = domain + "api/users/me";
-    axios
-      .get(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => {
-        const userData = res.data;
-        if (closeUser === userData.username) {
-          localStorage.removeItem("token");
-          sessionStorage.removeItem("token");
-          toast.error("Account closed successfully.");
-          navigate("/");
-        } else {
-          toast.error("Incorrect username or PIN.");
-        }
-      })
-      .catch((err) => {
-        console.log(err);
-      });
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return;
+
+      const username = user.user_metadata?.username || user.email.split("@")[0];
+
+      if (closeUser === username) {
+        await supabase.auth.signOut();
+        toast.error("Account closed successfully.");
+        navigate("/");
+      } else {
+        toast.error("Incorrect username.");
+      }
+    } catch (err) {
+      console.log(err);
+    }
 
     setCloseUser("");
     setClosePin("");
